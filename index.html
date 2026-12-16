@@ -24,8 +24,8 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
 .scroll{overflow-x:auto}
 .btn{background:var(--red);color:#fff}.btn2{background:#fff;color:var(--ink);border:2px solid var(--line)}.btng{background:var(--green);color:#fff}
 .small{font-size:13px;color:var(--mute)}
-.toast{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;border-radius:16px;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;z-index:50;box-shadow:0 10px 30px #0004;transform:translateY(140%);transition:transform .18s}
-.toast.on{transform:none}.toast button{background:#fff;color:var(--red);min-height:40px}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;border-radius:16px;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;z-index:50;box-shadow:0 10px 30px #0004;transform:translateY(calc(100% + 60px));visibility:hidden;transition:transform .18s,visibility .18s}
+.toast.on{transform:none;visibility:visible}.toast button{background:#fff;color:var(--red);min-height:40px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
