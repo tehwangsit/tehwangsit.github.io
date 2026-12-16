@@ -186,7 +186,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
       <div class="panel"><h2>Per menu</h2><div id="byMenu"></div></div>
       <div class="panel"><h2 id="trendTitle">Per jam</h2><div id="byTime"></div></div>
     </div>
-    <div class="panel"><h2>Transaksi terbaru</h2><div class="scroll"><table class="tx"><thead><tr><th>Waktu</th><th>Menu</th><th>Bayar</th><th>Harga</th><th>Pegawai</th><th></th></tr></thead><tbody id="txBody"></tbody></table></div><p class="small" id="txNote"></p></div>
+    <div class="panel"><h2>Transaksi terbaru</h2><div class="per" style="margin-bottom:10px"><label class="sw"><input type="checkbox" id="showVoid"> Tampilkan yang dibatalkan</label><button class="btn2 hide" id="purgeVoid" style="min-height:40px;font-size:14px;color:var(--red)"></button></div><div class="scroll"><table class="tx"><thead><tr><th>Waktu</th><th>Menu</th><th>Bayar</th><th>Harga</th><th>Pegawai</th><th></th></tr></thead><tbody id="txBody"></tbody></table></div><p class="small" id="txNote"></p></div>
   </div>
 
   <div class="wrap hide" id="t-menu">
@@ -392,9 +392,9 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && st
 
 $("kOut").onclick = async () => {
   if (queue.length) return toast(`Masih ada ${queue.length} transaksi belum terkirim. Tunggu sinyal dulu.`);
-  confirmBox("Keluar dari akun pegawai?");
+  ask("Keluar dari akun pegawai?", async () => { await sb.rpc("staff_logout", { p_token: staff.token }); LS.del("tw_staff"); LS.del("tw_sum"); staff = null; show("login"); });
 };
-function confirmBox(msg) {
+function ask(msg, onYes, yesLabel = "Ya") {
   // dialog sederhana tanpa window.confirm
   const d = document.createElement("div");
   d.style.cssText = "position:fixed;inset:0;background:#0007;display:grid;place-items:center;z-index:60;padding:20px";
@@ -402,7 +402,8 @@ function confirmBox(msg) {
   document.body.appendChild(d);
   const [no, yes] = d.querySelectorAll("button");
   no.onclick = () => d.remove();
-  yes.onclick = async () => { d.remove(); await sb.rpc("staff_logout", { p_token: staff.token }); LS.del("tw_staff"); LS.del("tw_sum"); staff = null; show("login"); };
+  yes.textContent = yesLabel;
+  yes.onclick = () => { d.remove(); onYes(); };
 }
 
 /* ================= OWNER ================= */
@@ -501,11 +502,14 @@ function renderReport() {
     const list = []; for (let k = range.from; k <= range.to; k = addDays(k, 1)) list.push([k.slice(8) + "/" + k.slice(5, 7), d[k] || 0]);
     $("byTime").innerHTML = bars(list, rp);
   }
-  $("txBody").innerHTML = rows.slice(0, 60).map(r => `<tr class="${r.voided ? "void" : ""}">
+  const list = $("showVoid").checked ? rows : rows.filter(r => !r.voided);
+  $("purgeVoid").classList.toggle("hide", !a.voids);
+  $("purgeVoid").textContent = `Hapus permanen ${a.voids} transaksi batal`;
+  $("txBody").innerHTML = list.slice(0, 60).map(r => `<tr class="${r.voided ? "void" : ""}">
     <td>${esc(shortDate(r.sold_at))} ${hm(r.sold_at)}</td><td>${esc(r.menu_name)}</td>
     <td>${r.payment === "qris" ? "QRIS" : "Tunai"}</td><td>${rp(r.price*r.qty)}</td><td>${esc(staffNames[r.staff_id] || "")}</td>
     <td>${r.voided ? `<span class="small">${esc(r.voided_by || "batal")}</span>` : `<button data-o="${r.id}">Batalkan</button>`}</td></tr>`).join("");
-  $("txNote").textContent = rows.length > 60 ? `Menampilkan 60 dari ${rows.length} transaksi.` : "";
+  $("txNote").textContent = (list.length > 60 ? `Menampilkan 60 dari ${list.length} transaksi. ` : "") + (!$("showVoid").checked && a.voids ? `${a.voids} transaksi batal disembunyikan.` : "");
 }
 $("txBody").addEventListener("click", async e => {
   const b = e.target.closest("button[data-o]"); if (!b) return;
@@ -525,6 +529,16 @@ $("copyWA").onclick = async () => {
   catch { toast("Gagal menyalin otomatis."); }
 };
 
+$("showVoid").addEventListener("change", renderReport);
+$("purgeVoid").onclick = () => {
+  const ids = rows.filter(r => r.voided).map(r => r.id);
+  if (!ids.length) return;
+  ask(`Hapus permanen ${ids.length} transaksi batal pada periode ini? Data tidak bisa dikembalikan.`, async () => {
+    const { error } = await sb.from("sales").delete().in("id", ids).eq("voided", true);
+    if (error) return toast(errText(error));
+    toast(`${ids.length} transaksi batal dihapus`); loadReport();
+  }, "Hapus");
+};
 /* --- live --- */
 let chan = null, liveTimer;
 function subscribe() {
