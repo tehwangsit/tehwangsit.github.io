@@ -276,6 +276,7 @@ grant select (id, name, active, outlet_id, created_at) on public.staff to authen
 
 -- ---------- HAK EKSEKUSI FUNGSI ----------
 revoke execute on all functions in schema public from public, anon, authenticated;
+alter function public.biz_date(timestamptz) set search_path = pg_catalog;
 grant execute on function public.staff_login(text)             to anon, authenticated;
 grant execute on function public.staff_bootstrap(uuid)         to anon, authenticated;
 grant execute on function public.record_sales(uuid, jsonb)     to anon, authenticated;

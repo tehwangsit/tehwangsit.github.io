@@ -216,8 +216,8 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
 <script>
 {
 /* ====== KONFIGURASI (diisi saat deploy) ====== */
-const SUPABASE_URL = "__SUPABASE_URL__";
-const SUPABASE_KEY = "__SUPABASE_KEY__";
+const SUPABASE_URL = "https://wbcfazdtizapmpacewrz.supabase.co";
+const SUPABASE_KEY = "sb_publishable__fewAB38r2nUDSm_QoihWA_BGoEM3Lq";
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: "tw-owner" } });
 const $ = id => document.getElementById(id);
