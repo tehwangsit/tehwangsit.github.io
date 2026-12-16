@@ -2,6 +2,8 @@
 
 Aplikasi HP pencatat penjualan es teh (PWA).
 
+Alamat: https://tehwangsit.github.io
+
 - **Pegawai**: masuk PIN 6 angka → ketuk TUNAI/QRIS per menu → tercatat. Tetap jalan saat sinyal hilang (tersimpan di HP, terkirim otomatis saat online). Hanya bisa membatalkan transaksi hari ini miliknya.
 - **Owner**: masuk email + password → laporan live, salin laporan WA, atur menu/harga, akun & PIN pegawai.
 
