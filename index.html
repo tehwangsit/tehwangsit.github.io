@@ -140,7 +140,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
     </div>
 
     <h3>1. Pengeluaran hari ini</h3>
-    <p class="small" style="margin:0 0 8px">Ketuk pilihan di bawah, lalu isi nominalnya. Pengeluaran lain dicatat oleh owner.</p>
+    <p class="small" style="margin:0 0 8px">Ketuk pilihan di bawah, lalu isi nominalnya. Untuk pengeluaran lain, pilih <b>+ Lainnya</b> dan tulis namanya.</p>
     <div class="chips" id="cfChips"></div>
     <div id="cfRows"></div>
     <label class="sw" style="margin-top:12px"><input type="checkbox" id="cfNone"> Tidak ada pengeluaran hari ini</label>
@@ -442,16 +442,18 @@ function renderClosed() {
     <p class="small">Penjualan baru tidak bisa dicatat lagi hari ini. Jika perlu dibuka lagi, hubungi owner.</p></div>`;
 }
 
-const PRESET = ["Es batu", "Gula"];
+const PRESET = ["Es batu", "Gula", "Lainnya"];
 $("cfChips").innerHTML = PRESET.map(n => `<button data-n="${esc(n)}">+ ${esc(n)}</button>`).join("");
 function cfRow(name = "", amount = "") {
   const d = document.createElement("div"); d.className = "xrow";
   d.innerHTML = `<input data-f="n" placeholder="Nama pengeluaran" maxlength="40" aria-label="Nama pengeluaran"><input data-f="a" inputmode="numeric" placeholder="Rp" aria-label="Nominal"><button aria-label="Hapus baris">×</button>`;
-  d.querySelector('[data-f="n"]').value = name; d.querySelector('[data-f="n"]').readOnly = true;
+  const other = name === "Lainnya";
+  d.querySelector('[data-f="n"]').value = other ? "" : name; d.querySelector('[data-f="n"]').readOnly = !other;
+  if (other) d.querySelector('[data-f="n"]').placeholder = "Tulis nama pengeluaran";
   d.querySelector('[data-f="a"]').value = amount;
   $("cfRows").appendChild(d);
   $("cfNone").checked = false;
-  d.querySelector('[data-f="a"]').focus();
+  d.querySelector(other ? '[data-f="n"]' : '[data-f="a"]').focus();
   cfCheck();
 }
 const num = v => parseInt(String(v).replace(/\D/g, ""), 10) || 0;
