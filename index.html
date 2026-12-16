@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#b5121b">
+<meta name="theme-color" content="#ffd02c">
 <title>Kasir Teh Wangsit</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -33,22 +33,20 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
 
 <!-- ================= LAYAR MASUK (PIN) ================= -->
 <style>
-#login{min-height:100dvh;display:flex;flex-direction:column;background:var(--red);color:#fff;padding:24px 20px calc(20px + env(safe-area-inset-bottom))}
-#login .top{display:flex;align-items:center;gap:12px}
-#login .logo{width:56px;height:56px;border-radius:50%;background:#fff;border:4px solid var(--green);display:grid;place-items:center;color:var(--red);font:800 22px "Baloo 2"}
-#login h1{font-size:34px}
-.pinbox{margin:auto 0;padding-top:24px}
+#login{min-height:100dvh;display:flex;flex-direction:column;background:radial-gradient(circle at 70% 60%,#fff15a,#ffd02c 70%);color:var(--ink);padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+#login .top{text-align:center}#login .top img{width:min(78%,340px);height:auto;display:block;margin:0 auto}#login .top div{font-weight:800;margin-top:2px;color:var(--green)}
+.pinbox{margin:auto 0;padding-top:12px}
 .dots{display:flex;gap:14px;justify-content:center;margin:18px 0 8px}
-.dots i{width:18px;height:18px;border-radius:50%;border:3px solid #fff;display:block}
-.dots i.f{background:#fff}
-#pinmsg{text-align:center;min-height:24px;font-weight:700;color:#ffe08a}
+.dots i{width:18px;height:18px;border-radius:50%;border:3px solid var(--red);display:block}
+.dots i.f{background:var(--red)}
+#pinmsg{text-align:center;min-height:24px;font-weight:800;color:var(--red)}
 .pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:360px;margin:12px auto 0}
-.pad button{height:68px;font:800 30px "Baloo 2";background:#ffffff1f;color:#fff;border-radius:18px}
-.pad button:active{background:#ffffff40}
-#toOwner{background:none;color:#fff;text-decoration:underline;font-weight:700;margin:18px auto 0;display:block}
+.pad button{height:68px;font:800 30px "Baloo 2";background:var(--red);color:#fff;border-radius:18px;box-shadow:0 3px 0 var(--red2)}
+.pad button:active{background:var(--red2);transform:translateY(2px);box-shadow:none}
+#toOwner{background:none;color:var(--ink);text-decoration:underline;font-weight:700;margin:18px auto 0;display:block}
 </style>
 <section id="login" class="hide">
-  <div class="top"><div class="logo">TW</div><div><h1>Teh Wangsit</h1><div style="opacity:.85">Pencatat penjualan</div></div></div>
+  <div class="top"><img src="logo.png" alt="Es Teh Wangsit" width="800" height="405"><div>Pencatat penjualan</div></div>
   <div class="pinbox">
     <h2 style="text-align:center;font-size:26px">Masukkan PIN pegawai</h2>
     <div class="dots" id="dots"></div>
@@ -117,7 +115,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
 #oMsg{margin-top:14px;font-weight:700;color:var(--red)}
 </style>
 <section id="oLogin" class="hide">
-  <h1>Masuk owner</h1>
+  <img src="logo.png" alt="Es Teh Wangsit" style="width:220px;height:auto;display:block;margin:0 0 8px"><h1>Masuk owner</h1>
   <p class="small">Pertama kali? Isi email &amp; buat password, lalu tekan <b>Daftar</b>. Hanya email owner yang sudah didaftarkan yang mendapat akses.</p>
   <form id="oForm">
     <label for="oEmail">Email</label><input id="oEmail" type="email" autocomplete="email" required>
