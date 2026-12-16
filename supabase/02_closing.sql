@@ -155,3 +155,17 @@ do $$ begin
     execute 'alter publication supabase_realtime add table public.closings';
   end if;
 end $$;
+
+-- Total pengeluaran closing selalu dihitung ulang saat owner menambah/menghapus pengeluaran
+create or replace function public._recalc_expense_total() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_id bigint := coalesce(new.closing_id, old.closing_id);
+begin
+  update public.closings set expense_total = coalesce((select sum(amount) from public.expenses where closing_id = v_id), 0)
+  where id = v_id;
+  return null;
+end $$;
+revoke execute on function public._recalc_expense_total() from public, anon, authenticated;
+drop trigger if exists expenses_recalc on public.expenses;
+create trigger expenses_recalc after insert or update or delete on public.expenses
+for each row execute function public._recalc_expense_total();

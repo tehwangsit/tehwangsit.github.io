@@ -119,6 +119,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .chips button{background:#fff;border:2px solid var(--line);min-height:44px;font-size:15px}
 .xrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 44px;gap:8px;margin-bottom:8px}
+.xrow input[readonly]{background:#f6f1ec;font-weight:800}
 .xrow input.bad{border-color:var(--red);background:#fff4f4}
 .xrow button{background:#f3e9e1;color:var(--red);padding:0;font-size:22px}
 .ok{background:var(--green2);border-radius:14px;padding:12px;margin-top:14px;font-weight:700}
@@ -139,10 +140,9 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
     </div>
 
     <h3>1. Pengeluaran hari ini</h3>
-    <p class="small" style="margin:0 0 8px">Ketuk contoh di bawah, lalu isi nominalnya. Bisa lebih dari satu.</p>
+    <p class="small" style="margin:0 0 8px">Ketuk pilihan di bawah, lalu isi nominalnya. Pengeluaran lain dicatat oleh owner.</p>
     <div class="chips" id="cfChips"></div>
     <div id="cfRows"></div>
-    <button class="btn2" id="cfAdd">+ Tambah pengeluaran lain</button>
     <label class="sw" style="margin-top:12px"><input type="checkbox" id="cfNone"> Tidak ada pengeluaran hari ini</label>
 
     <h3>2. Sisa cup di gerobak</h3>
@@ -442,16 +442,16 @@ function renderClosed() {
     <p class="small">Penjualan baru tidak bisa dicatat lagi hari ini. Jika perlu dibuka lagi, hubungi owner.</p></div>`;
 }
 
-const PRESET = ["Es batu", "Galon air", "Gula", "Cup & sedotan", "Bensin", "Lainnya"];
+const PRESET = ["Es batu", "Gula"];
 $("cfChips").innerHTML = PRESET.map(n => `<button data-n="${esc(n)}">+ ${esc(n)}</button>`).join("");
 function cfRow(name = "", amount = "") {
   const d = document.createElement("div"); d.className = "xrow";
   d.innerHTML = `<input data-f="n" placeholder="Nama pengeluaran" maxlength="40" aria-label="Nama pengeluaran"><input data-f="a" inputmode="numeric" placeholder="Rp" aria-label="Nominal"><button aria-label="Hapus baris">×</button>`;
-  d.querySelector('[data-f="n"]').value = name === "Lainnya" ? "" : name;
+  d.querySelector('[data-f="n"]').value = name; d.querySelector('[data-f="n"]').readOnly = true;
   d.querySelector('[data-f="a"]').value = amount;
   $("cfRows").appendChild(d);
   $("cfNone").checked = false;
-  (name && name !== "Lainnya" ? d.querySelector('[data-f="a"]') : d.querySelector('[data-f="n"]')).focus();
+  d.querySelector('[data-f="a"]').focus();
   cfCheck();
 }
 const num = v => parseInt(String(v).replace(/\D/g, ""), 10) || 0;
@@ -479,7 +479,6 @@ function cfCheck() {
 $("toClosing").onclick = () => { $("toast").classList.remove("on"); $("cfDate").textContent = longDate(ymd(new Date())); show("closeF"); cfCheck(); flush(); };
 $("cfBack").onclick = () => show("kasir");
 $("cfChips").addEventListener("click", e => { const b = e.target.closest("button[data-n]"); if (b) cfRow(b.dataset.n); });
-$("cfAdd").onclick = () => cfRow();
 $("cfRows").addEventListener("click", e => { if (e.target.closest("button")) { e.target.closest(".xrow").remove(); cfCheck(); } });
 $("cfRows").addEventListener("input", e => {
   if (e.target.dataset.f === "a") { const n = num(e.target.value); e.target.value = n ? n.toLocaleString("id-ID") : ""; }
@@ -604,7 +603,7 @@ async function loadReport() {
     .order("sold_at", { ascending: false }).limit(10000);
   if (error) { toast(errText(error)); return; }
   rows = data;
-  const cl = await sb.from("closings").select("*, expenses(name,amount)").gte("biz_date", range.from).lte("biz_date", range.to).order("biz_date", { ascending: false });
+  const cl = await sb.from("closings").select("*, expenses(id,name,amount)").gte("biz_date", range.from).lte("biz_date", range.to).order("biz_date", { ascending: false });
   closings = cl.error ? [] : cl.data;
   renderReport();
 }
@@ -629,8 +628,11 @@ function renderReport() {
   $("closeList").innerHTML = closings.map(c => `<div class="erow" style="grid-template-columns:minmax(0,1fr) auto;align-items:start">
     <div><b>${esc(longDate(c.biz_date))}</b> <span class="small">· ${hm(c.closed_at)} · ${esc(staffNames[c.staff_id] || "")}</span><br>
       ${c.cups_sold} cup · omzet ${rp(c.omzet)} · tunai ${rp(c.tunai)} · QRIS ${rp(c.qris)}<br>
-      Pengeluaran ${rp(c.expense_total)}${(c.expenses||[]).length ? ": " + c.expenses.map(e => esc(e.name) + " " + rp(e.amount)).join(", ") : " (tidak ada)"}<br>
-      <b>Sisa cup ${c.cups_left}</b> · <b>Setor tunai ${rp(c.tunai - c.expense_total)}</b></div>
+      <b>Sisa cup ${c.cups_left}</b> · <b>Setor tunai ${rp(c.tunai - c.expense_total)}</b>
+      <div style="margin-top:8px"><b>Pengeluaran ${rp(c.expense_total)}</b>
+        ${(c.expenses||[]).map(e => `<div style="display:flex;gap:8px;align-items:center;padding:3px 0">• ${esc(e.name)} <b>${rp(e.amount)}</b><button data-delexp="${e.id}" style="min-height:32px;padding:0 10px;font-size:12px;background:#f3e9e1;color:var(--red)">hapus</button></div>`).join("") || '<div class="small">Tidak ada</div>'}
+        <div class="xrow" style="margin-top:6px"><input data-xn placeholder="Tambah: mis. Bensin, Galon air" maxlength="40"><input data-xa inputmode="numeric" placeholder="Rp"><button data-addexp="${c.id}" style="background:var(--green);color:#fff;font-size:22px" aria-label="Tambah pengeluaran">+</button></div>
+      </div></div>
     <button class="btn2" data-reopen="${c.id}" style="min-height:40px;font-size:13px">Buka lagi</button></div>`).join("")
     || `<p class="small">Belum ada closing pada periode ini.</p>`;
   $("byMenu").innerHTML = bars(a.menu.map(([n, m]) => [n, m.cup, rp(m.rp)]), v => v + " cup");
@@ -681,7 +683,26 @@ $("copyWA").onclick = async () => {
 };
 
 $("showVoid").addEventListener("change", renderReport);
-$("closeList").addEventListener("click", e => {
+$("closeList").addEventListener("input", e => { if (e.target.matches("[data-xa]")) { const n = parseInt(e.target.value.replace(/\D/g, ""), 10) || 0; e.target.value = n ? n.toLocaleString("id-ID") : ""; } });
+$("closeList").addEventListener("click", async e => {
+  const add = e.target.closest("button[data-addexp]");
+  if (add) {
+    const row = add.closest(".xrow"), name = row.querySelector("[data-xn]").value.trim(), amount = parseInt(row.querySelector("[data-xa]").value.replace(/\D/g, ""), 10) || 0;
+    if (!name || !amount) return toast("Isi nama dan nominal pengeluaran.");
+    add.disabled = true;
+    const { error } = await sb.from("expenses").insert({ closing_id: Number(add.dataset.addexp), name, amount });
+    add.disabled = false;
+    if (error) return toast(errText(error));
+    toast("Pengeluaran ditambahkan"); return loadReport();
+  }
+  const del = e.target.closest("button[data-delexp]");
+  if (del) {
+    return ask("Hapus pengeluaran ini?", async () => {
+      const { error } = await sb.from("expenses").delete().eq("id", del.dataset.delexp);
+      if (error) return toast(errText(error));
+      toast("Pengeluaran dihapus"); loadReport();
+    }, "Hapus");
+  }
   const b = e.target.closest("button[data-reopen]"); if (!b) return;
   ask("Buka lagi gerobak untuk hari itu? Data closing (pengeluaran & sisa cup) akan dihapus dan pegawai bisa mencatat penjualan lagi.", async () => {
     const { error } = await sb.from("closings").delete().eq("id", b.dataset.reopen);
@@ -708,6 +729,7 @@ function subscribe() {
       clearTimeout(liveTimer); liveTimer = setTimeout(loadReport, 700);
     })
     .on("postgres_changes", { event: "*", schema: "public", table: "closings" }, () => { clearTimeout(liveTimer); liveTimer = setTimeout(loadReport, 700); })
+    .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, () => { clearTimeout(liveTimer); liveTimer = setTimeout(loadReport, 700); })
     .subscribe(st => { const on = st === "SUBSCRIBED"; $("live").textContent = on ? "● LIVE" : "Menghubungkan…"; $("live").classList.toggle("on", on); });
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("owner").classList.contains("hide")) loadReport(); });
