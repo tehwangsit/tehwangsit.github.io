@@ -97,11 +97,61 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
     <div><b id="tTunai">0</b>tunai</div>
     <div><b id="tQris">0</b>QRIS</div>
   </div>
+  <div id="closedBox" class="hide"></div>
   <div class="menus" id="menus"></div>
   <div class="recent">
     <h3>Transaksi hari ini <span class="small" id="todayDate" style="font:700 15px 'Nunito Sans'"></span></h3>
     <p class="small" style="margin:0 0 10px">Salah ketuk? Tekan <b>Batal</b>. Hanya transaksi hari ini yang bisa dibatalkan.</p>
     <div id="recent"></div>
+    <button class="btng" id="toClosing" style="width:100%;min-height:60px;font-size:19px;margin-top:18px">Tutup gerobak (Closing)</button>
+  </div>
+</section>
+
+<!-- ================= CLOSING PEGAWAI ================= -->
+<style>
+#closeF{min-height:100dvh;padding-bottom:40px}
+#closeF .kbar{background:var(--green)}
+#closeF .wrap{padding:14px;max-width:640px;margin:0 auto}
+#closeF h3{font-size:21px;margin:18px 0 8px}
+.sumgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sumgrid div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:13px;font-weight:700;color:var(--mute)}
+.sumgrid b{display:block;font:800 22px "Baloo 2";color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chips button{background:#fff;border:2px solid var(--line);min-height:44px;font-size:15px}
+.xrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 44px;gap:8px;margin-bottom:8px}
+.xrow input.bad{border-color:var(--red);background:#fff4f4}
+.xrow button{background:#f3e9e1;color:var(--red);padding:0;font-size:22px}
+.ok{background:var(--green2);border-radius:14px;padding:12px;margin-top:14px;font-weight:700}
+.ok b{font:800 24px "Baloo 2"}
+#missing{color:var(--red);font-weight:700;margin:12px 0 0;padding-left:18px}
+#doClose{width:100%;min-height:62px;font-size:20px;margin-top:14px}
+#doClose:disabled{background:#c9c0b8;cursor:not-allowed}
+.closedcard{margin:14px;background:#fff;border:2px solid var(--green);border-radius:20px;padding:16px}
+.closedcard h2{font-size:26px;color:var(--green)}
+.closedcard ul{margin:8px 0;padding-left:18px}
+</style>
+<section id="closeF" class="hide">
+  <div class="kbar"><div class="who"><b>Closing hari ini</b><span class="small" style="color:#fff;opacity:.9" id="cfDate"></span></div><button id="cfBack">← Kembali</button></div>
+  <div class="wrap">
+    <div class="sumgrid">
+      <div><b id="cfCup">0</b>cup terjual</div><div><b id="cfOmzet">0</b>omzet</div>
+      <div><b id="cfTunai">0</b>tunai</div><div><b id="cfQris">0</b>QRIS</div>
+    </div>
+
+    <h3>1. Pengeluaran hari ini</h3>
+    <p class="small" style="margin:0 0 8px">Ketuk contoh di bawah, lalu isi nominalnya. Bisa lebih dari satu.</p>
+    <div class="chips" id="cfChips"></div>
+    <div id="cfRows"></div>
+    <button class="btn2" id="cfAdd">+ Tambah pengeluaran lain</button>
+    <label class="sw" style="margin-top:12px"><input type="checkbox" id="cfNone"> Tidak ada pengeluaran hari ini</label>
+
+    <h3>2. Sisa cup di gerobak</h3>
+    <p class="small" style="margin:0 0 8px">Hitung cup kosong yang masih ada sebelum tutup.</p>
+    <input id="cfLeft" inputmode="numeric" placeholder="Contoh: 85" aria-label="Sisa cup di gerobak">
+
+    <div class="ok"><span>Total pengeluaran</span><br><b id="cfExp">Rp0</b><br><span>Uang tunai yang disetor (tunai − pengeluaran)</span><br><b id="cfSetor">Rp0</b></div>
+    <ul id="missing"></ul>
+    <button class="btn" id="doClose" disabled>Closing sekarang</button>
   </div>
 </section>
 
@@ -179,6 +229,8 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
       <div><span>Cup terjual</span><b id="kCup">–</b></div>
       <div><span>Tunai (kas seharusnya)</span><b id="kTunai">–</b></div>
       <div><span>QRIS</span><b id="kQris">–</b></div>
+      <div><span>Pengeluaran (closing)</span><b id="kExp">–</b></div>
+      <div><span>Tunai disetor</span><b id="kSetor">–</b></div>
       <div><span>Dibatalkan</span><b id="kVoid">–</b></div>
     </div>
     <button class="btng" id="copyWA" style="margin-bottom:14px">Salin laporan untuk WhatsApp</button>
@@ -186,6 +238,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
       <div class="panel"><h2>Per menu</h2><div id="byMenu"></div></div>
       <div class="panel"><h2 id="trendTitle">Per jam</h2><div id="byTime"></div></div>
     </div>
+    <div class="panel"><h2>Closing</h2><div id="closeList"></div></div>
     <div class="panel"><h2>Transaksi terbaru</h2><div class="per" style="margin-bottom:10px"><label class="sw"><input type="checkbox" id="showVoid"> Tampilkan yang dibatalkan</label><button class="btn2 hide" id="purgeVoid" style="min-height:40px;font-size:14px;color:var(--red)"></button></div><div class="scroll"><table class="tx"><thead><tr><th>Waktu</th><th>Menu</th><th>Bayar</th><th>Harga</th><th>Pegawai</th><th></th></tr></thead><tbody id="txBody"></tbody></table></div><p class="small" id="txNote"></p></div>
   </div>
 
@@ -219,7 +272,7 @@ const SUPABASE_KEY = "sb_publishable__fewAB38r2nUDSm_QoihWA_BGoEM3Lq";
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: "tw-owner" } });
 const $ = id => document.getElementById(id);
-const rp = n => "Rp" + Number(n || 0).toLocaleString("id-ID");
+const rp = n => (n < 0 ? "-Rp" : "Rp") + Math.abs(Number(n || 0)).toLocaleString("id-ID");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -238,13 +291,13 @@ const errText = e => {
   const m = (e && (e.message || e.error_description || e)) + "";
   const map = { PIN_SALAH: "PIN salah", TERKUNCI: "Terlalu banyak PIN salah. Tunggu 15 menit.", SESI_HABIS: "Sesi habis, masuk lagi.",
     TIDAK_BISA_BATAL: "Transaksi ini tidak bisa dibatalkan (bukan hari ini).", PIN_SUDAH_DIPAKAI: "PIN sudah dipakai pegawai lain.",
-    PIN_HARUS_6_ANGKA: "PIN harus 6 angka.", PIN_WAJIB: "PIN wajib diisi.", BUKAN_OWNER: "Akun ini bukan owner." };
+    PIN_HARUS_6_ANGKA: "PIN harus 6 angka.", SUDAH_CLOSING: "Gerobak sudah closing hari ini.", SISA_CUP_WAJIB: "Isi sisa cup dulu.", PENGELUARAN_TIDAK_LENGKAP: "Ada pengeluaran yang belum lengkap.", PIN_WAJIB: "PIN wajib diisi.", BUKAN_OWNER: "Akun ini bukan owner." };
   for (const k in map) if (m.includes(k)) return map[k];
   if (/Failed to fetch|NetworkError|network/i.test(m)) return "Tidak ada sinyal.";
   if (/Invalid login/i.test(m)) return "Email atau password salah.";
   return m;
 };
-const show = id => { for (const s of ["login","kasir","oLogin","owner"]) $(s).classList.toggle("hide", s !== id); window.scrollTo(0,0); };
+const show = id => { for (const s of ["login","kasir","closeF","oLogin","owner"]) $(s).classList.toggle("hide", s !== id); window.scrollTo(0,0); };
 
 let toastTimer;
 function toast(msg, undo) {
@@ -283,6 +336,7 @@ async function doLogin() {
   startKasir();
 }
 
+let closing = (() => { const c = LS.get("tw_closing", null); return c && c.day === ymd(new Date()) ? c : null; })();
 let staff = null, menu = LS.get("tw_menu", []), server = LS.get("tw_sum", null), queue = LS.get("tw_queue", []);
 let online = navigator.onLine;
 
@@ -291,7 +345,7 @@ async function startKasir() {
   if (!staff) return show("login");
   $("kName").textContent = staff.name;
   show("kasir");
-  renderMenu(); renderSum();
+  renderMenu(); renderSum(); renderClosed();
   await refresh();
   flush();
 }
@@ -302,9 +356,10 @@ async function refresh() {
   menu = data.menu; LS.set("tw_menu", menu);
   $("kOutlet").textContent = data.outlet || "";
   setServer(data.summary);
-  renderMenu();
+  closing = data.closing; LS.set("tw_closing", closing ? { ...closing, day: ymd(new Date()) } : null);
+  renderMenu(); renderClosed();
 }
-function setServer(s) { server = { ...s, day: ymd(new Date()) }; LS.set("tw_sum", server); renderSum(); }
+function setServer(s) { server = { ...s, day: ymd(new Date()) }; LS.set("tw_sum", server); renderSum(); if (!$("closeF").classList.contains("hide")) cfCheck(); }
 function handleErr(error) {
   const t = errText(error);
   if (t.startsWith("Sesi habis")) { LS.del("tw_staff"); LS.del("tw_sum"); staff = null; show("login"); $("pinmsg").textContent = t; return; }
@@ -356,7 +411,7 @@ function renderSum() {
       <span class="t">${hm(r.sold_at)}<small>${shortDate(r.sold_at)}</small></span>
       <span class="n"><b>${esc(r.menu_name)}</b> <span class="tag ${r.payment==="qris"?"q":""}">${r.payment==="qris"?"QRIS":"Tunai"}</span> ${r.pending?'<span class="tag w">belum terkirim</span>':""}</span>
       <span>${rp(r.price*r.qty)}</span>
-      ${r.voided ? "" : `<button data-v="${esc(r.client_id)}">Batal</button>`}
+      ${r.voided || closing ? "" : `<button data-v="${esc(r.client_id)}">Batal</button>`}
     </div>`).join("") || `<p class="small">Belum ada penjualan hari ini.</p>`;
   setOnline(online);
 }
@@ -369,6 +424,82 @@ async function voidItem(cid) {
   if (error) return handleErr(error);
   setServer(data); toast("Transaksi dibatalkan");
 }
+
+function renderClosed() {
+  const c = closing;
+  $("closedBox").classList.toggle("hide", !c);
+  $("menus").classList.toggle("hide", !!c);
+  $("toClosing").classList.toggle("hide", !!c);
+  if (!c) return;
+  const exps = (c.expenses || []).map(e => `<li>${esc(e.name)}: <b>${rp(e.amount)}</b></li>`).join("") || "<li>Tidak ada pengeluaran</li>";
+  $("closedBox").innerHTML = `<div class="closedcard"><h2>✓ Gerobak sudah closing</h2>
+    <p class="small" style="margin:4px 0 10px">${hm(c.closed_at)} · oleh ${esc(c.staff_name || "")}</p>
+    <div class="sumgrid"><div><b>${c.cups_sold}</b>cup terjual</div><div><b>${rp(c.omzet)}</b>omzet</div>
+      <div><b>${rp(c.tunai)}</b>tunai</div><div><b>${rp(c.qris)}</b>QRIS</div>
+      <div><b>${rp(c.expense_total)}</b>pengeluaran</div><div><b>${c.cups_left}</b>sisa cup</div></div>
+    <p style="margin:12px 0 4px;font-weight:800">Pengeluaran:</p><ul>${exps}</ul>
+    <div class="ok">Uang tunai disetor<br><b>${rp(c.tunai - c.expense_total)}</b></div>
+    <p class="small">Penjualan baru tidak bisa dicatat lagi hari ini. Jika perlu dibuka lagi, hubungi owner.</p></div>`;
+}
+
+const PRESET = ["Es batu", "Galon air", "Gula", "Cup & sedotan", "Bensin", "Lainnya"];
+$("cfChips").innerHTML = PRESET.map(n => `<button data-n="${esc(n)}">+ ${esc(n)}</button>`).join("");
+function cfRow(name = "", amount = "") {
+  const d = document.createElement("div"); d.className = "xrow";
+  d.innerHTML = `<input data-f="n" placeholder="Nama pengeluaran" maxlength="40" aria-label="Nama pengeluaran"><input data-f="a" inputmode="numeric" placeholder="Rp" aria-label="Nominal"><button aria-label="Hapus baris">×</button>`;
+  d.querySelector('[data-f="n"]').value = name === "Lainnya" ? "" : name;
+  d.querySelector('[data-f="a"]').value = amount;
+  $("cfRows").appendChild(d);
+  $("cfNone").checked = false;
+  (name && name !== "Lainnya" ? d.querySelector('[data-f="a"]') : d.querySelector('[data-f="n"]')).focus();
+  cfCheck();
+}
+const num = v => parseInt(String(v).replace(/\D/g, ""), 10) || 0;
+function cfData() {
+  const rows = [...$("cfRows").children].map(r => ({ el: r, name: r.querySelector('[data-f="n"]').value.trim(), amount: num(r.querySelector('[data-f="a"]').value) }));
+  return { rows, left: $("cfLeft").value.trim() };
+}
+function cfCheck() {
+  const { rows, left } = cfData(), t = today().s, miss = [];
+  const total = rows.reduce((a, r) => a + r.amount, 0);
+  for (const r of rows) {
+    r.el.querySelector('[data-f="n"]').classList.toggle("bad", !r.name);
+    r.el.querySelector('[data-f="a"]').classList.toggle("bad", !r.amount);
+  }
+  if (!rows.length && !$("cfNone").checked) miss.push("Isi pengeluaran, atau centang \"Tidak ada pengeluaran hari ini\"");
+  if (rows.some(r => !r.name || !r.amount)) miss.push("Lengkapi nama dan nominal setiap pengeluaran");
+  if (left === "" || !/^\d+$/.test(left)) miss.push("Isi sisa cup di gerobak (angka)");
+  if (queue.length) miss.push(`Tunggu ${queue.length} transaksi terkirim (butuh sinyal)`);
+  $("cfExp").textContent = rp(total); $("cfSetor").textContent = rp(t.tunai - total);
+  $("cfCup").textContent = t.cups; $("cfOmzet").textContent = rp(t.omzet); $("cfTunai").textContent = rp(t.tunai); $("cfQris").textContent = rp(t.qris);
+  $("missing").innerHTML = miss.map(m => `<li>${esc(m)}</li>`).join("");
+  $("doClose").disabled = miss.length > 0;
+  return { rows, left, total, ok: !miss.length };
+}
+$("toClosing").onclick = () => { $("toast").classList.remove("on"); $("cfDate").textContent = longDate(ymd(new Date())); show("closeF"); cfCheck(); flush(); };
+$("cfBack").onclick = () => show("kasir");
+$("cfChips").addEventListener("click", e => { const b = e.target.closest("button[data-n]"); if (b) cfRow(b.dataset.n); });
+$("cfAdd").onclick = () => cfRow();
+$("cfRows").addEventListener("click", e => { if (e.target.closest("button")) { e.target.closest(".xrow").remove(); cfCheck(); } });
+$("cfRows").addEventListener("input", e => {
+  if (e.target.dataset.f === "a") { const n = num(e.target.value); e.target.value = n ? n.toLocaleString("id-ID") : ""; }
+  cfCheck();
+});
+$("cfNone").addEventListener("change", () => { if ($("cfNone").checked) $("cfRows").innerHTML = ""; cfCheck(); });
+$("cfLeft").addEventListener("input", () => { $("cfLeft").value = $("cfLeft").value.replace(/\D/g, ""); cfCheck(); });
+$("doClose").onclick = () => {
+  const c = cfCheck(); if (!c.ok) return;
+  ask(`Closing sekarang? Pengeluaran ${rp(c.total)}, sisa cup ${c.left}. Setelah closing, penjualan hari ini tidak bisa ditambah.`, async () => {
+    $("doClose").disabled = true; $("doClose").textContent = "Menyimpan…";
+    const { data, error } = await sb.rpc("submit_closing", { p_token: staff.token,
+      p_expenses: c.rows.map(r => ({ name: r.name, amount: r.amount })), p_cups_left: parseInt(c.left, 10) });
+    $("doClose").textContent = "Closing sekarang";
+    if (error) { handleErr(error); cfCheck(); return; }
+    closing = data; LS.set("tw_closing", { ...data, day: ymd(new Date()) });
+    $("cfRows").innerHTML = ""; $("cfLeft").value = ""; $("cfNone").checked = false;
+    show("kasir"); renderClosed(); renderSum(); toast("Closing berhasil disimpan");
+  }, "Closing");
+};
 
 let flushing = false;
 async function flush() {
@@ -392,7 +523,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && st
 
 $("kOut").onclick = async () => {
   if (queue.length) return toast(`Masih ada ${queue.length} transaksi belum terkirim. Tunggu sinyal dulu.`);
-  ask("Keluar dari akun pegawai?", async () => { await sb.rpc("staff_logout", { p_token: staff.token }); LS.del("tw_staff"); LS.del("tw_sum"); staff = null; show("login"); });
+  ask("Keluar dari akun pegawai?", async () => { await sb.rpc("staff_logout", { p_token: staff.token }); LS.del("tw_staff"); LS.del("tw_sum"); LS.del("tw_closing"); staff = null; show("login"); });
 };
 function ask(msg, onYes, yesLabel = "Ya") {
   // dialog sederhana tanpa window.confirm
@@ -444,6 +575,7 @@ $("tabs").addEventListener("click", e => {
 });
 
 /* --- periode laporan --- */
+let closings = [];
 let range = { from: ymd(new Date()), to: ymd(new Date()) }, rows = [], staffNames = {};
 function addDays(s, n) { const d = new Date(s + "T12:00:00+07:00"); d.setUTCDate(d.getUTCDate() + n); return ymd(d); }
 function setPeriod(p) {
@@ -471,7 +603,10 @@ async function loadReport() {
     .gte("sold_at", range.from + "T00:00:00+07:00").lt("sold_at", addDays(range.to, 1) + "T00:00:00+07:00")
     .order("sold_at", { ascending: false }).limit(10000);
   if (error) { toast(errText(error)); return; }
-  rows = data; renderReport();
+  rows = data;
+  const cl = await sb.from("closings").select("*, expenses(name,amount)").gte("biz_date", range.from).lte("biz_date", range.to).order("biz_date", { ascending: false });
+  closings = cl.error ? [] : cl.data;
+  renderReport();
 }
 function agg() {
   const ok = rows.filter(r => !r.voided);
@@ -489,6 +624,15 @@ function renderReport() {
   const a = agg();
   $("kOmzet").textContent = rp(a.omzet); $("kCup").textContent = a.cup; $("kTunai").textContent = rp(a.tunai);
   $("kQris").textContent = rp(a.qris); $("kVoid").textContent = a.voids;
+  const expT = closings.reduce((x, c) => x + c.expense_total, 0);
+  $("kExp").textContent = rp(expT); $("kSetor").textContent = rp(a.tunai - expT);
+  $("closeList").innerHTML = closings.map(c => `<div class="erow" style="grid-template-columns:minmax(0,1fr) auto;align-items:start">
+    <div><b>${esc(longDate(c.biz_date))}</b> <span class="small">· ${hm(c.closed_at)} · ${esc(staffNames[c.staff_id] || "")}</span><br>
+      ${c.cups_sold} cup · omzet ${rp(c.omzet)} · tunai ${rp(c.tunai)} · QRIS ${rp(c.qris)}<br>
+      Pengeluaran ${rp(c.expense_total)}${(c.expenses||[]).length ? ": " + c.expenses.map(e => esc(e.name) + " " + rp(e.amount)).join(", ") : " (tidak ada)"}<br>
+      <b>Sisa cup ${c.cups_left}</b> · <b>Setor tunai ${rp(c.tunai - c.expense_total)}</b></div>
+    <button class="btn2" data-reopen="${c.id}" style="min-height:40px;font-size:13px">Buka lagi</button></div>`).join("")
+    || `<p class="small">Belum ada closing pada periode ini.</p>`;
   $("byMenu").innerHTML = bars(a.menu.map(([n, m]) => [n, m.cup, rp(m.rp)]), v => v + " cup");
   const single = range.from === range.to;
   $("trendTitle").textContent = single ? "Cup per jam" : "Omzet per hari";
@@ -524,12 +668,27 @@ $("copyWA").onclick = async () => {
   const per = range.from === range.to ? longDate(range.from) : `${longDate(range.from)} – ${longDate(range.to)}`;
   const txt = [`*LAPORAN PENJUALAN TEH WANGSIT*`, `📅 ${per}`, ``,
     `🥤 Total cup: ${a.cup}`, `💰 Omzet: ${rp(a.omzet)}`, `💵 Tunai: ${rp(a.tunai)}`, `📱 QRIS: ${rp(a.qris)}`, ``,
-    `*Rincian menu*`, ...a.menu.map(([n, m]) => `• ${n}: ${m.cup} cup · ${rp(m.rp)}`)].join("\n");
-  try { await navigator.clipboard.writeText(txt); toast("Laporan disalin. Tempel di WhatsApp."); }
+    `*Rincian menu*`, ...a.menu.map(([n, m]) => `• ${n}: ${m.cup} cup · ${rp(m.rp)}`)];
+  if (closings.length) {
+    const ex = {}; for (const c of closings) for (const e of c.expenses || []) ex[e.name] = (ex[e.name] || 0) + e.amount;
+    const expT = closings.reduce((x, c) => x + c.expense_total, 0);
+    txt.push(``, `*Pengeluaran*`, ...(Object.keys(ex).length ? Object.entries(ex).map(([n, v]) => `• ${n}: ${rp(v)}`) : [`• Tidak ada`]),
+      `🧾 Total pengeluaran: ${rp(expT)}`, `💵 Tunai disetor: ${rp(a.tunai - expT)}`);
+    if (range.from === range.to) txt.push(`🥤 Sisa cup di gerobak: ${closings[0].cups_left}`);
+  }
+  try { await navigator.clipboard.writeText(txt.join("\n")); toast("Laporan disalin. Tempel di WhatsApp."); }
   catch { toast("Gagal menyalin otomatis."); }
 };
 
 $("showVoid").addEventListener("change", renderReport);
+$("closeList").addEventListener("click", e => {
+  const b = e.target.closest("button[data-reopen]"); if (!b) return;
+  ask("Buka lagi gerobak untuk hari itu? Data closing (pengeluaran & sisa cup) akan dihapus dan pegawai bisa mencatat penjualan lagi.", async () => {
+    const { error } = await sb.from("closings").delete().eq("id", b.dataset.reopen);
+    if (error) return toast(errText(error));
+    toast("Closing dibuka lagi"); loadReport();
+  }, "Buka lagi");
+});
 $("purgeVoid").onclick = () => {
   const ids = rows.filter(r => r.voided).map(r => r.id);
   if (!ids.length) return;
@@ -548,6 +707,7 @@ function subscribe() {
       if (range.to < ymd(new Date())) return;
       clearTimeout(liveTimer); liveTimer = setTimeout(loadReport, 700);
     })
+    .on("postgres_changes", { event: "*", schema: "public", table: "closings" }, () => { clearTimeout(liveTimer); liveTimer = setTimeout(loadReport, 700); })
     .subscribe(st => { const on = st === "SUBSCRIBED"; $("live").textContent = on ? "● LIVE" : "Menghubungkan…"; $("live").classList.toggle("on", on); });
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("owner").classList.contains("hide")) loadReport(); });
