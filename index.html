@@ -78,7 +78,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
 .recent{padding:4px 14px 120px}
 .recent h3{font-size:20px;margin:6px 0 8px}
 .rrow{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:8px}
-.rrow .t{font-weight:800;width:46px;color:var(--mute);font-size:14px}
+.rrow .t{font-weight:800;width:54px;color:var(--mute);font-size:14px;line-height:1.15}.rrow .t small{display:block;font-size:11px;font-weight:700}
 .rrow .n{flex:1}.rrow .n b{display:block}
 .rrow.void{opacity:.45;text-decoration:line-through}
 .rrow button{min-height:40px;padding:0 12px;background:var(--green2);color:var(--red);font-size:14px}
@@ -99,7 +99,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
   </div>
   <div class="menus" id="menus"></div>
   <div class="recent">
-    <h3>Transaksi hari ini</h3>
+    <h3>Transaksi hari ini <span class="small" id="todayDate" style="font:700 15px 'Nunito Sans'"></span></h3>
     <p class="small" style="margin:0 0 10px">Salah ketuk? Tekan <b>Batal</b>. Hanya transaksi hari ini yang bisa dibatalkan.</p>
     <div id="recent"></div>
   </div>
@@ -232,6 +232,7 @@ const TZ = "Asia/Jakarta";
 const ymd = d => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
 const hm = d => new Intl.DateTimeFormat("id-ID", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(new Date(d));
 const hour = d => Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date(d)));
+const shortDate = d => new Intl.DateTimeFormat("id-ID", { timeZone: TZ, day: "numeric", month: "short" }).format(new Date(d));
 const longDate = s => new Intl.DateTimeFormat("id-ID", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(s + "T12:00:00+07:00"));
 const errText = e => {
   const m = (e && (e.message || e.error_description || e)) + "";
@@ -346,12 +347,13 @@ function today() {
 }
 function renderSum() {
   const { s, rec } = today();
+  $("todayDate").textContent = "· " + longDate(ymd(new Date()));
   $("tCup").textContent = s.cups;
   const k = n => n >= 1e6 ? (n/1e6).toFixed(1).replace(".", ",") + "jt" : n >= 1e3 ? Math.round(n/1e3) + "rb" : n;
   $("tOmzet").textContent = k(s.omzet); $("tTunai").textContent = k(s.tunai); $("tQris").textContent = k(s.qris);
   $("recent").innerHTML = rec.map(r => `
     <div class="rrow ${r.voided ? "void" : ""}">
-      <span class="t">${hm(r.sold_at)}</span>
+      <span class="t">${hm(r.sold_at)}<small>${shortDate(r.sold_at)}</small></span>
       <span class="n"><b>${esc(r.menu_name)}</b> <span class="tag ${r.payment==="qris"?"q":""}">${r.payment==="qris"?"QRIS":"Tunai"}</span> ${r.pending?'<span class="tag w">belum terkirim</span>':""}</span>
       <span>${rp(r.price*r.qty)}</span>
       ${r.voided ? "" : `<button data-v="${esc(r.client_id)}">Batal</button>`}
@@ -500,7 +502,7 @@ function renderReport() {
     $("byTime").innerHTML = bars(list, rp);
   }
   $("txBody").innerHTML = rows.slice(0, 60).map(r => `<tr class="${r.voided ? "void" : ""}">
-    <td>${single ? "" : esc(ymd(new Date(r.sold_at)).slice(5).split("-").reverse().join("/")) + " "}${hm(r.sold_at)}</td><td>${esc(r.menu_name)}</td>
+    <td>${esc(shortDate(r.sold_at))} ${hm(r.sold_at)}</td><td>${esc(r.menu_name)}</td>
     <td>${r.payment === "qris" ? "QRIS" : "Tunai"}</td><td>${rp(r.price*r.qty)}</td><td>${esc(staffNames[r.staff_id] || "")}</td>
     <td>${r.voided ? `<span class="small">${esc(r.voided_by || "batal")}</span>` : `<button data-o="${r.id}">Batalkan</button>`}</td></tr>`).join("");
   $("txNote").textContent = rows.length > 60 ? `Menampilkan 60 dari ${rows.length} transaksi.` : "";
