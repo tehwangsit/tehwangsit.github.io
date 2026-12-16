@@ -143,7 +143,6 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
     <p class="small" style="margin:0 0 8px">Ketuk pilihan di bawah, lalu isi nominalnya. Untuk pengeluaran lain, pilih <b>+ Lainnya</b> dan tulis namanya.</p>
     <div class="chips" id="cfChips"></div>
     <div id="cfRows"></div>
-    <label class="sw" style="margin-top:12px"><input type="checkbox" id="cfNone"> Tidak ada pengeluaran hari ini</label>
 
     <h3>2. Sisa cup di gerobak</h3>
     <p class="small" style="margin:0 0 8px">Hitung cup kosong yang masih ada sebelum tutup.</p>
@@ -452,7 +451,6 @@ function cfRow(name = "", amount = "") {
   if (other) d.querySelector('[data-f="n"]').placeholder = "Tulis nama pengeluaran";
   d.querySelector('[data-f="a"]').value = amount;
   $("cfRows").appendChild(d);
-  $("cfNone").checked = false;
   d.querySelector(other ? '[data-f="n"]' : '[data-f="a"]').focus();
   cfCheck();
 }
@@ -468,7 +466,7 @@ function cfCheck() {
     r.el.querySelector('[data-f="n"]').classList.toggle("bad", !r.name);
     r.el.querySelector('[data-f="a"]').classList.toggle("bad", !r.amount);
   }
-  if (!rows.length && !$("cfNone").checked) miss.push("Isi pengeluaran, atau centang \"Tidak ada pengeluaran hari ini\"");
+  if (!rows.length) miss.push("Isi minimal satu pengeluaran (mis. Es batu)");
   if (rows.some(r => !r.name || !r.amount)) miss.push("Lengkapi nama dan nominal setiap pengeluaran");
   if (left === "" || !/^\d+$/.test(left)) miss.push("Isi sisa cup di gerobak (angka)");
   if (queue.length) miss.push(`Tunggu ${queue.length} transaksi terkirim (butuh sinyal)`);
@@ -486,7 +484,6 @@ $("cfRows").addEventListener("input", e => {
   if (e.target.dataset.f === "a") { const n = num(e.target.value); e.target.value = n ? n.toLocaleString("id-ID") : ""; }
   cfCheck();
 });
-$("cfNone").addEventListener("change", () => { if ($("cfNone").checked) $("cfRows").innerHTML = ""; cfCheck(); });
 $("cfLeft").addEventListener("input", () => { $("cfLeft").value = $("cfLeft").value.replace(/\D/g, ""); cfCheck(); });
 $("doClose").onclick = () => {
   const c = cfCheck(); if (!c.ok) return;
@@ -497,7 +494,7 @@ $("doClose").onclick = () => {
     $("doClose").textContent = "Closing sekarang";
     if (error) { handleErr(error); cfCheck(); return; }
     closing = data; LS.set("tw_closing", { ...data, day: ymd(new Date()) });
-    $("cfRows").innerHTML = ""; $("cfLeft").value = ""; $("cfNone").checked = false;
+    $("cfRows").innerHTML = ""; $("cfLeft").value = "";
     show("kasir"); renderClosed(); renderSum(); toast("Closing berhasil disimpan");
   }, "Closing");
 };
