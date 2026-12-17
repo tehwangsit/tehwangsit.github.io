@@ -107,6 +107,29 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
   </div>
 </section>
 
+<!-- ================= STOK PAGI (OPENING) ================= -->
+<style>
+#openF{min-height:100dvh;background:radial-gradient(circle at 70% 60%,#fff15a,#ffd02c 70%);padding:20px 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+#openF .card{background:#fff;border-radius:22px;padding:18px;margin-top:14px;box-shadow:0 4px 0 #e0b400}
+#openF h2{font-size:26px;color:var(--red)}
+#ofCups{font:800 34px "Baloo 2";text-align:center;min-height:68px;margin:12px 0}
+#ofGo{width:100%;min-height:62px;font-size:20px}
+#ofGo:disabled{background:#c9c0b8}
+</style>
+<section id="openF" class="hide">
+  <img src="logo.png" alt="Es Teh Wangsit" style="width:min(62%,260px);height:auto;margin:0 auto;display:block">
+  <div class="card">
+    <h2>Selamat pagi, <span id="ofName"></span></h2>
+    <p class="small" id="ofDate" style="margin:4px 0 12px"></p>
+    <label for="ofCups" style="font-weight:800">Stok cup di gerobak pagi ini</label>
+    <p class="small" style="margin:4px 0 0">Hitung semua cup kosong yang ada di gerobak sebelum mulai jualan.</p>
+    <input id="ofCups" inputmode="numeric" placeholder="0" autocomplete="off">
+    <button class="btn" id="ofGo" disabled>Mulai jualan</button>
+    <p class="small" style="margin:10px 0 0">Angka ini tidak bisa diubah setelah disimpan. Jika salah, hubungi owner.</p>
+  </div>
+  <button class="btn2" id="ofOut" style="margin:18px auto 0;display:block">Keluar</button>
+</section>
+
 <!-- ================= CLOSING PEGAWAI ================= -->
 <style>
 #closeF{min-height:100dvh;padding-bottom:40px}
@@ -144,9 +167,13 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
     <div class="chips" id="cfChips"></div>
     <div id="cfRows"></div>
 
-    <h3>2. Sisa cup di gerobak</h3>
-    <p class="small" style="margin:0 0 8px">Hitung cup kosong yang masih ada sebelum tutup.</p>
-    <input id="cfLeft" inputmode="numeric" placeholder="Contoh: 85" aria-label="Sisa cup di gerobak">
+    <h3>2. Stok cup</h3>
+    <div class="sumgrid"><div><b id="cfStart">–</b>stok pagi (sudah diisi)</div><div><b id="cfSold">0</b>cup terjual hari ini</div></div>
+    <label for="cfAdded" style="display:block;font-weight:800;margin:12px 0 6px">Tambahan cup siang</label>
+    <input id="cfAdded" inputmode="numeric" placeholder="Isi 0 jika tidak ada tambahan" aria-label="Tambahan cup siang">
+    <label for="cfLeft" style="display:block;font-weight:800;margin:12px 0 6px">Sisa cup malam (sebelum tutup)</label>
+    <input id="cfLeft" inputmode="numeric" placeholder="Hitung cup kosong yang tersisa" aria-label="Sisa cup malam">
+    <div class="ok" id="cfStock" style="background:#fff;border:1px solid var(--line)"></div>
 
     <div class="ok"><span>Total pengeluaran</span><br><b id="cfExp">Rp0</b><br><span>Uang tunai yang disetor (tunai − pengeluaran)</span><br><b id="cfSetor">Rp0</b></div>
     <ul id="missing"></ul>
@@ -290,13 +317,13 @@ const errText = e => {
   const m = (e && (e.message || e.error_description || e)) + "";
   const map = { PIN_SALAH: "PIN salah", TERKUNCI: "Terlalu banyak PIN salah. Tunggu 15 menit.", SESI_HABIS: "Sesi habis, masuk lagi.",
     TIDAK_BISA_BATAL: "Transaksi ini tidak bisa dibatalkan (bukan hari ini).", PIN_SUDAH_DIPAKAI: "PIN sudah dipakai pegawai lain.",
-    PIN_HARUS_6_ANGKA: "PIN harus 6 angka.", SUDAH_CLOSING: "Gerobak sudah closing hari ini.", SISA_CUP_WAJIB: "Isi sisa cup dulu.", PENGELUARAN_TIDAK_LENGKAP: "Ada pengeluaran yang belum lengkap.", PIN_WAJIB: "PIN wajib diisi.", BUKAN_OWNER: "Akun ini bukan owner." };
+    PIN_HARUS_6_ANGKA: "PIN harus 6 angka.", SUDAH_CLOSING: "Gerobak sudah closing hari ini.", STOK_PAGI_WAJIB: "Stok cup pagi belum diisi.", TAMBAHAN_CUP_WAJIB: "Isi tambahan cup siang.", SISA_CUP_WAJIB: "Isi sisa cup dulu.", PENGELUARAN_TIDAK_LENGKAP: "Ada pengeluaran yang belum lengkap.", PIN_WAJIB: "PIN wajib diisi.", BUKAN_OWNER: "Akun ini bukan owner." };
   for (const k in map) if (m.includes(k)) return map[k];
   if (/Failed to fetch|NetworkError|network/i.test(m)) return "Tidak ada sinyal.";
   if (/Invalid login/i.test(m)) return "Email atau password salah.";
   return m;
 };
-const show = id => { for (const s of ["login","kasir","closeF","oLogin","owner"]) $(s).classList.toggle("hide", s !== id); window.scrollTo(0,0); };
+const show = id => { for (const s of ["login","openF","kasir","closeF","oLogin","owner"]) $(s).classList.toggle("hide", s !== id); window.scrollTo(0,0); };
 
 let toastTimer;
 function toast(msg, undo) {
@@ -336,6 +363,7 @@ async function doLogin() {
 }
 
 let closing = (() => { const c = LS.get("tw_closing", null); return c && c.day === ymd(new Date()) ? c : null; })();
+let opening = (() => { const o = LS.get("tw_opening", null); return o && o.day === ymd(new Date()) ? o : null; })();
 let staff = null, menu = LS.get("tw_menu", []), server = LS.get("tw_sum", null), queue = LS.get("tw_queue", []);
 let online = navigator.onLine;
 
@@ -343,11 +371,33 @@ async function startKasir() {
   staff = LS.get("tw_staff", null);
   if (!staff) return show("login");
   $("kName").textContent = staff.name;
-  show("kasir");
+  show("kasir"); gate();
   renderMenu(); renderSum(); renderClosed();
   await refresh();
   flush();
 }
+function gate() {
+  if (!staff || ["login","oLogin","owner"].some(id => !$(id).classList.contains("hide"))) return;
+  const d = ymd(new Date());
+  if (opening && opening.day !== d) opening = null;
+  if (closing && closing.day && closing.day !== d) closing = null;
+  if (!opening && !closing) {
+    if (!$("openF").classList.contains("hide")) return;
+    $("ofName").textContent = staff.name; $("ofDate").textContent = longDate(d);
+    $("ofCups").value = ""; $("ofGo").disabled = true; show("openF");
+  } else if (!$("openF").classList.contains("hide")) show("kasir");
+  else if ($("kasir").classList.contains("hide") && $("closeF").classList.contains("hide")) show("kasir");
+}
+$("ofCups").addEventListener("input", () => { $("ofCups").value = $("ofCups").value.replace(/\D/g, "").slice(0, 5); $("ofGo").disabled = $("ofCups").value === ""; });
+$("ofGo").onclick = () => {
+  const n = parseInt($("ofCups").value, 10); if (!(n >= 0)) return;
+  ask(`Stok cup pagi ini ${n} cup? Angka ini tidak bisa diubah.`, () => {
+    opening = { day: ymd(new Date()), cups_start: n, pending: true, opened_at: new Date().toISOString() };
+    LS.set("tw_opening", opening);
+    show("kasir"); toast(`Stok pagi ${n} cup disimpan`); flush();
+  }, "Simpan");
+};
+$("ofOut").onclick = () => $("kOut").onclick();
 async function refresh() {
   const { data, error } = await sb.rpc("staff_bootstrap", { p_token: staff.token });
   if (error) { return handleErr(error); }
@@ -355,8 +405,10 @@ async function refresh() {
   menu = data.menu; LS.set("tw_menu", menu);
   $("kOutlet").textContent = data.outlet || "";
   setServer(data.summary);
-  closing = data.closing; LS.set("tw_closing", closing ? { ...closing, day: ymd(new Date()) } : null);
-  renderMenu(); renderClosed();
+  closing = data.closing ? { ...data.closing, day: ymd(new Date()) } : null; LS.set("tw_closing", closing);
+  if (data.opening) { opening = { ...data.opening, day: ymd(new Date()), pending: false }; LS.set("tw_opening", opening); }
+  else if (opening && !opening.pending) { opening = null; LS.del("tw_opening"); }
+  renderMenu(); renderClosed(); gate();
 }
 function setServer(s) { server = { ...s, day: ymd(new Date()) }; LS.set("tw_sum", server); renderSum(); if (!$("closeF").classList.contains("hide")) cfCheck(); }
 function handleErr(error) {
@@ -435,7 +487,7 @@ function renderClosed() {
     <p class="small" style="margin:4px 0 10px">${hm(c.closed_at)} · oleh ${esc(c.staff_name || "")}</p>
     <div class="sumgrid"><div><b>${c.cups_sold}</b>cup terjual</div><div><b>${rp(c.omzet)}</b>omzet</div>
       <div><b>${rp(c.tunai)}</b>tunai</div><div><b>${rp(c.qris)}</b>QRIS</div>
-      <div><b>${rp(c.expense_total)}</b>pengeluaran</div><div><b>${c.cups_left}</b>sisa cup</div></div>
+      <div><b>${rp(c.expense_total)}</b>pengeluaran</div><div><b>${c.cups_start ?? "–"} + ${c.cups_added ?? 0} → ${c.cups_left}</b>stok pagi + tambahan → sisa</div></div>
     <p style="margin:12px 0 4px;font-weight:800">Pengeluaran:</p><ul>${exps}</ul>
     <div class="ok">Uang tunai disetor<br><b>${rp(c.tunai - c.expense_total)}</b></div>
     <p class="small">Penjualan baru tidak bisa dicatat lagi hari ini. Jika perlu dibuka lagi, hubungi owner.</p></div>`;
@@ -457,10 +509,10 @@ function cfRow(name = "", amount = "") {
 const num = v => parseInt(String(v).replace(/\D/g, ""), 10) || 0;
 function cfData() {
   const rows = [...$("cfRows").children].map(r => ({ el: r, name: r.querySelector('[data-f="n"]').value.trim(), amount: num(r.querySelector('[data-f="a"]').value) }));
-  return { rows, left: $("cfLeft").value.trim() };
+  return { rows, left: $("cfLeft").value.trim(), added: $("cfAdded").value.trim() };
 }
 function cfCheck() {
-  const { rows, left } = cfData(), t = today().s, miss = [];
+  const { rows, left, added } = cfData(), t = today().s, miss = [];
   const total = rows.reduce((a, r) => a + r.amount, 0);
   for (const r of rows) {
     r.el.querySelector('[data-f="n"]').classList.toggle("bad", !r.name);
@@ -468,13 +520,23 @@ function cfCheck() {
   }
   if (!rows.length) miss.push("Isi minimal satu pengeluaran (mis. Es batu)");
   if (rows.some(r => !r.name || !r.amount)) miss.push("Lengkapi nama dan nominal setiap pengeluaran");
-  if (left === "" || !/^\d+$/.test(left)) miss.push("Isi sisa cup di gerobak (angka)");
+  if (!opening) miss.push("Stok pagi belum diisi");
+  else if (opening.pending) miss.push("Tunggu stok pagi terkirim (butuh sinyal)");
+  if (added === "") miss.push("Isi tambahan cup siang (isi 0 jika tidak ada)");
+  if (left === "") miss.push("Isi sisa cup malam");
+  const st = opening ? opening.cups_start : null;
+  $("cfStart").textContent = st ?? "–"; $("cfSold").textContent = t.cups;
+  if (st != null && added !== "" && left !== "") {
+    const used = st + +added - +left, diff = used - t.cups;
+    $("cfStock").innerHTML = `Cup terpakai: ${st} + ${+added} − ${+left} = <b>${used}</b><br>Cup terjual: <b>${t.cups}</b><br>` +
+      (diff === 0 ? `<span style="color:var(--green)">✓ Cocok, tidak ada selisih</span>` : `<span style="color:var(--red)">Selisih ${diff > 0 ? diff + " cup terpakai tapi tidak tercatat terjual" : Math.abs(diff) + " cup lebih banyak terjual daripada stok"}. Periksa lagi hitungan atau catatan penjualan.</span>`);
+  } else $("cfStock").innerHTML = `<span class="small">Isi tambahan siang dan sisa malam untuk melihat hitungan cup.</span>`;
   if (queue.length) miss.push(`Tunggu ${queue.length} transaksi terkirim (butuh sinyal)`);
   $("cfExp").textContent = rp(total); $("cfSetor").textContent = rp(t.tunai - total);
   $("cfCup").textContent = t.cups; $("cfOmzet").textContent = rp(t.omzet); $("cfTunai").textContent = rp(t.tunai); $("cfQris").textContent = rp(t.qris);
   $("missing").innerHTML = miss.map(m => `<li>${esc(m)}</li>`).join("");
   $("doClose").disabled = miss.length > 0;
-  return { rows, left, total, ok: !miss.length };
+  return { rows, left, added, total, ok: !miss.length };
 }
 $("toClosing").onclick = () => { $("toast").classList.remove("on"); $("cfDate").textContent = longDate(ymd(new Date())); show("closeF"); cfCheck(); flush(); };
 $("cfBack").onclick = () => show("kasir");
@@ -484,23 +546,31 @@ $("cfRows").addEventListener("input", e => {
   if (e.target.dataset.f === "a") { const n = num(e.target.value); e.target.value = n ? n.toLocaleString("id-ID") : ""; }
   cfCheck();
 });
-$("cfLeft").addEventListener("input", () => { $("cfLeft").value = $("cfLeft").value.replace(/\D/g, ""); cfCheck(); });
+for (const id of ["cfLeft", "cfAdded"]) $(id).addEventListener("input", () => { $(id).value = $(id).value.replace(/\D/g, "").slice(0, 5); cfCheck(); });
 $("doClose").onclick = () => {
   const c = cfCheck(); if (!c.ok) return;
-  ask(`Closing sekarang? Pengeluaran ${rp(c.total)}, sisa cup ${c.left}. Setelah closing, penjualan hari ini tidak bisa ditambah.`, async () => {
+  ask(`Closing sekarang? Pengeluaran ${rp(c.total)}, tambahan cup ${c.added}, sisa cup malam ${c.left}. Setelah closing, penjualan hari ini tidak bisa ditambah.`, async () => {
     $("doClose").disabled = true; $("doClose").textContent = "Menyimpan…";
     const { data, error } = await sb.rpc("submit_closing", { p_token: staff.token,
-      p_expenses: c.rows.map(r => ({ name: r.name, amount: r.amount })), p_cups_left: parseInt(c.left, 10) });
+      p_expenses: c.rows.map(r => ({ name: r.name, amount: r.amount })), p_cups_left: parseInt(c.left, 10), p_cups_added: parseInt(c.added, 10) });
     $("doClose").textContent = "Closing sekarang";
     if (error) { handleErr(error); cfCheck(); return; }
-    closing = data; LS.set("tw_closing", { ...data, day: ymd(new Date()) });
-    $("cfRows").innerHTML = ""; $("cfLeft").value = "";
+    closing = { ...data, day: ymd(new Date()) }; LS.set("tw_closing", closing);
+    $("cfRows").innerHTML = ""; $("cfLeft").value = ""; $("cfAdded").value = "";
     show("kasir"); renderClosed(); renderSum(); toast("Closing berhasil disimpan");
   }, "Closing");
 };
 
 let flushing = false;
 async function flush() {
+  if (!flushing && staff && opening && opening.pending) {
+    flushing = true;
+    const { data, error } = await sb.rpc("submit_opening", { p_token: staff.token, p_cups_start: opening.cups_start });
+    flushing = false;
+    if (error) { handleErr(error); return; }
+    opening = { ...data, day: ymd(new Date()), pending: false }; LS.set("tw_opening", opening); setOnline(true);
+    if ($("closeF") && !$("closeF").classList.contains("hide")) cfCheck();
+  }
   if (flushing || !staff || !queue.length) return;
   flushing = true;
   const batch = queue.slice(0, 100);
@@ -513,7 +583,7 @@ async function flush() {
   setOnline(true); setServer(data);
   if (queue.length) flush();
 }
-setInterval(() => { if (staff) flush(); }, 5000);
+setInterval(() => { if (staff) { flush(); gate(); } }, 5000);
 setInterval(() => { if (staff && !queue.length) refresh(); }, 60000);
 addEventListener("online", () => { setOnline(true); flush(); });
 addEventListener("offline", () => setOnline(false));
@@ -573,7 +643,7 @@ $("tabs").addEventListener("click", e => {
 });
 
 /* --- periode laporan --- */
-let closings = [];
+let closings = [], openings = [];
 let range = { from: ymd(new Date()), to: ymd(new Date()) }, rows = [], staffNames = {};
 function addDays(s, n) { const d = new Date(s + "T12:00:00+07:00"); d.setUTCDate(d.getUTCDate() + n); return ymd(d); }
 function setPeriod(p) {
@@ -604,6 +674,8 @@ async function loadReport() {
   rows = data;
   const cl = await sb.from("closings").select("*, expenses(id,name,amount)").gte("biz_date", range.from).lte("biz_date", range.to).order("biz_date", { ascending: false });
   closings = cl.error ? [] : cl.data;
+  const op = await sb.from("openings").select("*").gte("biz_date", range.from).lte("biz_date", range.to);
+  openings = op.error ? [] : op.data;
   renderReport();
 }
 function agg() {
@@ -618,6 +690,12 @@ function bars(list, fmt) {
   const max = Math.max(1, ...list.map(x => x[1]));
   return list.map(([k, v, extra]) => `<div class="bar"><span>${esc(k)}</span><i style="width:${v ? Math.max(3, v/max*100) : 0}%"></i><span class="v">${fmt(v)}${extra ? " · " + extra : ""}</span></div>`).join("") || `<p class="small">Belum ada data.</p>`;
 }
+function stockLine(c) {
+  if (c.cups_start == null) return `Sisa cup ${c.cups_left}<br>`;
+  const used = c.cups_start + (c.cups_added || 0) - c.cups_left, diff = used - c.cups_sold;
+  return `Cup: pagi ${c.cups_start} + siang ${c.cups_added || 0} − sisa ${c.cups_left} = terpakai <b>${used}</b> · terjual <b>${c.cups_sold}</b> · ` +
+    (diff === 0 ? `<b style="color:var(--green)">cocok</b>` : `<b style="color:var(--red)">selisih ${diff > 0 ? "+" : ""}${diff} cup</b>`) + `<br>`;
+}
 function renderReport() {
   const a = agg();
   $("kOmzet").textContent = rp(a.omzet); $("kCup").textContent = a.cup; $("kTunai").textContent = rp(a.tunai);
@@ -627,13 +705,18 @@ function renderReport() {
   $("closeList").innerHTML = closings.map(c => `<div class="erow" style="grid-template-columns:minmax(0,1fr) auto;align-items:start">
     <div><b>${esc(longDate(c.biz_date))}</b> <span class="small">· ${hm(c.closed_at)} · ${esc(staffNames[c.staff_id] || "")}</span><br>
       ${c.cups_sold} cup · omzet ${rp(c.omzet)} · tunai ${rp(c.tunai)} · QRIS ${rp(c.qris)}<br>
-      <b>Sisa cup ${c.cups_left}</b> · <b>Setor tunai ${rp(c.tunai - c.expense_total)}</b>
+      ${stockLine(c)}
+      <b>Setor tunai ${rp(c.tunai - c.expense_total)}</b>
       <div style="margin-top:8px"><b>Pengeluaran ${rp(c.expense_total)}</b>
         ${(c.expenses||[]).map(e => `<div style="display:flex;gap:8px;align-items:center;padding:3px 0">• ${esc(e.name)} <b>${rp(e.amount)}</b><button data-delexp="${e.id}" style="min-height:32px;padding:0 10px;font-size:12px;background:#f3e9e1;color:var(--red)">hapus</button></div>`).join("") || '<div class="small">Tidak ada</div>'}
         <div class="xrow" style="margin-top:6px"><input data-xn placeholder="Tambah: mis. Bensin, Galon air" maxlength="40"><input data-xa inputmode="numeric" placeholder="Rp"><button data-addexp="${c.id}" style="background:var(--green);color:#fff;font-size:22px" aria-label="Tambah pengeluaran">+</button></div>
       </div></div>
     <button class="btn2" data-reopen="${c.id}" style="min-height:40px;font-size:13px">Buka lagi</button></div>`).join("")
-    || `<p class="small">Belum ada closing pada periode ini.</p>`;
+    || "";
+  const openOnly = openings.filter(o => !closings.some(c => c.biz_date === o.biz_date));
+  $("closeList").insertAdjacentHTML("afterbegin", openOnly.map(o => `<div class="erow" style="grid-template-columns:minmax(0,1fr)"><div><b>${esc(longDate(o.biz_date))}</b> <span class="small">· buka ${hm(o.opened_at)} · ${esc(staffNames[o.staff_id] || "")}</span><br>Stok cup pagi <b>${o.cups_start}</b> · <span style="color:var(--warn);font-weight:800">belum closing</span>
+    <div class="xrow" style="margin-top:6px;grid-template-columns:minmax(0,1fr) auto"><input data-opv inputmode="numeric" placeholder="Ubah stok pagi (jika salah)"><button data-opedit="${o.id}" class="btn2" style="min-height:44px;font-size:13px;padding:0 12px">Simpan</button></div></div></div>`).join(""));
+  if (!closings.length && !openOnly.length) $("closeList").innerHTML = `<p class="small">Belum ada data buka/closing pada periode ini.</p>`;
   $("byMenu").innerHTML = bars(a.menu.map(([n, m]) => [n, m.cup, rp(m.rp)]), v => v + " cup");
   const single = range.from === range.to;
   $("trendTitle").textContent = single ? "Cup per jam" : "Omzet per hari";
@@ -675,7 +758,14 @@ $("copyWA").onclick = async () => {
     const expT = closings.reduce((x, c) => x + c.expense_total, 0);
     txt.push(``, `*Pengeluaran*`, ...(Object.keys(ex).length ? Object.entries(ex).map(([n, v]) => `• ${n}: ${rp(v)}`) : [`• Tidak ada`]),
       `🧾 Total pengeluaran: ${rp(expT)}`, `💵 Tunai disetor: ${rp(a.tunai - expT)}`);
-    if (range.from === range.to) txt.push(`🥤 Sisa cup di gerobak: ${closings[0].cups_left}`);
+    if (range.from === range.to) {
+      const c = closings[0];
+      if (c.cups_start != null) {
+        const used = c.cups_start + (c.cups_added || 0) - c.cups_left, diff = used - c.cups_sold;
+        txt.push(``, `*Stok cup*`, `• Stok pagi: ${c.cups_start}`, `• Tambahan siang: ${c.cups_added || 0}`, `• Sisa malam: ${c.cups_left}`,
+          `• Terpakai: ${used} · Terjual: ${c.cups_sold}`, diff === 0 ? `✅ Cocok, tidak ada selisih` : `⚠️ Selisih: ${diff > 0 ? "+" : ""}${diff} cup`);
+      } else txt.push(`🥤 Sisa cup di gerobak: ${c.cups_left}`);
+    }
   }
   try { await navigator.clipboard.writeText(txt.join("\n")); toast("Laporan disalin. Tempel di WhatsApp."); }
   catch { toast("Gagal menyalin otomatis."); }
@@ -684,6 +774,14 @@ $("copyWA").onclick = async () => {
 $("showVoid").addEventListener("change", renderReport);
 $("closeList").addEventListener("input", e => { if (e.target.matches("[data-xa]")) { const n = parseInt(e.target.value.replace(/\D/g, ""), 10) || 0; e.target.value = n ? n.toLocaleString("id-ID") : ""; } });
 $("closeList").addEventListener("click", async e => {
+  const ope = e.target.closest("button[data-opedit]");
+  if (ope) {
+    const v = ope.closest(".xrow").querySelector("[data-opv]").value.replace(/\D/g, "");
+    if (v === "") return toast("Isi angka stok pagi yang benar.");
+    const { error } = await sb.from("openings").update({ cups_start: parseInt(v, 10) }).eq("id", ope.dataset.opedit);
+    if (error) return toast(errText(error));
+    toast("Stok pagi diperbarui"); return loadReport();
+  }
   const add = e.target.closest("button[data-addexp]");
   if (add) {
     const row = add.closest(".xrow"), name = row.querySelector("[data-xn]").value.trim(), amount = parseInt(row.querySelector("[data-xa]").value.replace(/\D/g, ""), 10) || 0;
@@ -728,6 +826,7 @@ function subscribe() {
       clearTimeout(liveTimer); liveTimer = setTimeout(loadReport, 700);
     })
     .on("postgres_changes", { event: "*", schema: "public", table: "closings" }, () => { clearTimeout(liveTimer); liveTimer = setTimeout(loadReport, 700); })
+    .on("postgres_changes", { event: "*", schema: "public", table: "openings" }, () => { clearTimeout(liveTimer); liveTimer = setTimeout(loadReport, 700); })
     .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, () => { clearTimeout(liveTimer); liveTimer = setTimeout(loadReport, 700); })
     .subscribe(st => { const on = st === "SUBSCRIBED"; $("live").textContent = on ? "● LIVE" : "Menghubungkan…"; $("live").classList.toggle("on", on); });
 }
