@@ -236,13 +236,24 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
 .erow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .erow input{min-height:44px}
 .sw{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;white-space:nowrap}
+.vchart{display:flex;align-items:stretch;gap:6px;height:230px;overflow-x:auto;padding:4px 2px 0}
+.vcol{flex:1 0 38px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:38px}
+.vcol .stk{width:72%;display:flex;flex-direction:column-reverse;border-radius:6px 6px 0 0;overflow:hidden;min-height:2px}
+.vcol .stk i{display:block;width:100%}
+.vcol b{font-size:11px;white-space:nowrap;margin-bottom:2px}
+.vcol small{font-size:11px;color:var(--mute);margin-top:4px;white-space:nowrap;text-align:center;line-height:1.2}
+.vcol.top b{color:var(--red)}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:700;margin-bottom:8px}
+.leg span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.rtab td,.rtab th{text-align:right;white-space:nowrap}.rtab td:first-child,.rtab th:first-child{text-align:left}
+.rtab tr.rtot td{font-weight:800;background:var(--green2);color:var(--ink)}
 .sw input{width:22px;min-height:22px}
 @media(max-width:600px){.erow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tx{min-width:560px}}
 </style>
 <section id="owner" class="hide">
   <div class="obar"><h1>Teh Wangsit</h1><span class="live" id="live">Menghubungkan…</span><button id="oOut">Keluar</button></div>
   <div class="tabs" id="tabs">
-    <button data-t="lap" class="on">Laporan</button><button data-t="menu">Menu &amp; harga</button><button data-t="peg">Pegawai</button>
+    <button data-t="lap" class="on">Laporan</button><button data-t="rek">Rekap</button><button data-t="menu">Menu &amp; harga</button><button data-t="peg">Pegawai</button>
   </div>
 
   <div class="wrap" id="t-lap">
@@ -266,6 +277,23 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #f2b705;outline-
     </div>
     <div class="panel"><h2>Closing</h2><div id="closeList"></div></div>
     <div class="panel"><h2>Transaksi terbaru</h2><div class="per" style="margin-bottom:10px"><label class="sw"><input type="checkbox" id="showVoid"> Tampilkan yang dibatalkan</label><button class="btn2 hide" id="purgeVoid" style="min-height:40px;font-size:14px;color:var(--red)"></button></div><div class="scroll"><table class="tx"><thead><tr><th>Waktu</th><th>Menu</th><th>Bayar</th><th>Harga</th><th>Pegawai</th><th></th></tr></thead><tbody id="txBody"></tbody></table></div><p class="small" id="txNote"></p></div>
+  </div>
+
+  <div class="wrap hide" id="t-rek">
+    <div class="per" id="rPer">
+      <button data-r="all" class="on">Sejak buka</button><button data-r="7d">7 hari</button><button data-r="month">Bulan ini</button><button data-r="30d">30 hari</button>
+    </div>
+    <div class="kpi" id="rKpi"></div>
+    <div class="panel"><h2>Omzet per hari</h2><div id="rDay" class="vchart"></div></div>
+    <div class="panel"><h2>Cup per menu per hari</h2><div id="rLeg" class="leg"></div><div id="rMenuDay" class="vchart"></div></div>
+    <div class="grid2">
+      <div class="panel"><h2>Total per menu</h2><div id="rMenu"></div></div>
+      <div class="panel"><h2>Jam ramai</h2><p class="small" id="rHourNote" style="margin:0 0 8px"></p><div id="rHour"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="panel"><h2>Rata-rata per hari dalam seminggu</h2><div id="rDow"></div></div>
+      <div class="panel"><h2>Rekap harian</h2><div class="scroll"><table class="tx rtab" id="rTable"></table></div></div>
+    </div>
   </div>
 
   <div class="wrap hide" id="t-menu">
@@ -639,7 +667,8 @@ async function enterOwner() {
 $("tabs").addEventListener("click", e => {
   const t = e.target.closest("button")?.dataset.t; if (!t) return;
   for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.t === t);
-  for (const x of ["lap","menu","peg"]) $("t-" + x).classList.toggle("hide", x !== t);
+  for (const x of ["lap","rek","menu","peg"]) $("t-" + x).classList.toggle("hide", x !== t);
+  if (t === "rek") loadRekap();
 });
 
 /* --- periode laporan --- */
@@ -842,6 +871,7 @@ function subscribe() {
   if (chan) return;
   chan = sb.channel("sales-live")
     .on("postgres_changes", { event: "*", schema: "public", table: "sales" }, () => {
+      if (!$("t-rek").classList.contains("hide")) { clearTimeout(rekTimer); rekTimer = setTimeout(loadRekap, 1500); }
       if (range.to < ymd(new Date())) return;
       clearTimeout(liveTimer); liveTimer = setTimeout(loadReport, 700);
     })
@@ -851,6 +881,102 @@ function subscribe() {
     .subscribe(st => { const on = st === "SUBSCRIBED"; $("live").textContent = on ? "● LIVE" : "Menghubungkan…"; $("live").classList.toggle("on", on); });
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("owner").classList.contains("hide")) loadReport(); });
+
+
+/* --- rekap (dashboard) --- */
+const OPEN_DATE = "2026-12-13";
+const PALETTE = ["#b5121b", "#d99a00", "#1b7a3a", "#5b4fa8", "#1f6fb2", "#8a5a2b"];
+const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+let rRange = "all", rekTimer;
+$("rPer").addEventListener("click", e => {
+  const p = e.target.closest("button")?.dataset.r; if (!p) return;
+  rRange = p; for (const b of $("rPer").children) b.classList.toggle("on", b.dataset.r === p);
+  loadRekap();
+});
+async function fetchAll(build) {
+  const out = []; const step = 1000;
+  for (let i = 0; i < 100000; i += step) {
+    const { data, error } = await build().range(i, i + step - 1);
+    if (error) throw error;
+    out.push(...data); if (data.length < step) break;
+  }
+  return out;
+}
+async function loadRekap() {
+  const t = ymd(new Date());
+  let from = rRange === "7d" ? addDays(t, -6) : rRange === "30d" ? addDays(t, -29) : rRange === "month" ? t.slice(0, 8) + "01" : OPEN_DATE;
+  if (from < OPEN_DATE) from = OPEN_DATE;
+  $("rKpi").innerHTML = `<p class="small">Memuat…</p>`;
+  try {
+    const [sales, menu] = await Promise.all([
+      fetchAll(() => sb.from("sales").select("id,sold_at,menu_name,price,qty,payment").eq("voided", false)
+        .gte("sold_at", from + "T00:00:00+07:00").lt("sold_at", addDays(t, 1) + "T00:00:00+07:00").order("id")),
+      sb.from("menu").select("name,sort,id").order("sort").order("id").then(r => r.data || [])
+    ]);
+    renderRekap(sales, menu, from, t);
+  } catch (err) { $("rKpi").innerHTML = ""; toast(errText(err)); }
+}
+function vchart(cols, max) {
+  return cols.map(c => `<div class="vcol${c.top ? " top" : ""}"><b>${c.label}</b><div class="stk" style="height:${c.total ? Math.max(2, c.total / max * 75) : 0}%">${c.parts.map(p => `<i style="height:${p.v / (c.total || 1) * 100}%;background:${p.c}"></i>`).join("")}</div><small>${c.x}</small></div>`).join("")
+    || `<p class="small">Belum ada data.</p>`;
+}
+function renderRekap(sales, menu, from, to) {
+  const names = [...menu.map(m => m.name)];
+  for (const r of sales) if (!names.includes(r.menu_name)) names.push(r.menu_name);
+  const color = Object.fromEntries(names.map((n, i) => [n, PALETTE[i % PALETTE.length]]));
+  const days = {}, hourTot = {}, hourDays = new Set();
+  for (let k = from; k <= to; k = addDays(k, 1)) days[k] = { cup: 0, omzet: 0, tunai: 0, qris: 0, m: {} };
+  for (const r of sales) {
+    const k = ymd(new Date(r.sold_at)), d = days[k]; if (!d) continue;
+    const v = r.price * r.qty;
+    d.cup += r.qty; d.omzet += v; d[r.payment === "qris" ? "qris" : "tunai"] += v;
+    d.m[r.menu_name] = (d.m[r.menu_name] || 0) + r.qty;
+    const dt = new Date(r.sold_at);
+    if (dt.getUTCMinutes() || dt.getUTCSeconds() || dt.getUTCMilliseconds()) {   // data jam asli (bukan data susulan)
+      const h = hour(r.sold_at); hourTot[h] = (hourTot[h] || 0) + r.qty; hourDays.add(k);
+    }
+  }
+  const keys = Object.keys(days).sort(), open = keys.filter(k => days[k].cup > 0);
+  const tot = keys.reduce((a, k) => ({ cup: a.cup + days[k].cup, omzet: a.omzet + days[k].omzet, tunai: a.tunai + days[k].tunai, qris: a.qris + days[k].qris }), { cup: 0, omzet: 0, tunai: 0, qris: 0 });
+  const best = open.reduce((b, k) => !b || days[k].cup > days[b].cup ? k : b, null);
+  const n = open.length || 1;
+  const dl = k => new Intl.DateTimeFormat("id-ID", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(new Date(k + "T12:00:00+07:00"));
+  $("rKpi").innerHTML = `
+    <div><span>Omzet</span><b>${rp(tot.omzet)}</b></div>
+    <div><span>Cup terjual</span><b>${tot.cup}</b></div>
+    <div><span>Hari buka</span><b>${open.length}</b></div>
+    <div><span>Rata-rata cup/hari</span><b>${Math.round(tot.cup / n)}</b></div>
+    <div><span>Rata-rata omzet/hari</span><b>${rp(Math.round(tot.omzet / n / 1000) * 1000)}</b></div>
+    <div><span>Tunai · QRIS</span><b style="font-size:20px">${rp(tot.tunai)}<br>${rp(tot.qris)}</b></div>
+    <div><span>Hari terbaik</span><b style="font-size:20px">${best ? dl(best) + "<br>" + days[best].cup + " cup" : "–"}</b></div>`;
+  const xl = k => { const dd = new Date(k + "T12:00:00+07:00"); return HARI[dd.getUTCDay()].slice(0, 3) + "<br>" + k.slice(8) + "/" + k.slice(5, 7); };
+  const maxO = Math.max(1, ...keys.map(k => days[k].omzet));
+  $("rDay").innerHTML = vchart(keys.map(k => ({ x: xl(k), total: days[k].omzet, top: k === best,
+    label: days[k].omzet ? Math.round(days[k].omzet / 1000) + "rb" : "", parts: [{ v: days[k].omzet, c: "var(--red)" }] })), maxO);
+  $("rLeg").innerHTML = names.map(nm => `<span style="--c:${color[nm]}">${esc(nm)}</span>`).join("");
+  const maxC = Math.max(1, ...keys.map(k => days[k].cup));
+  $("rMenuDay").innerHTML = vchart(keys.map(k => ({ x: xl(k), total: days[k].cup, top: k === best, label: days[k].cup || "",
+    parts: names.filter(nm => days[k].m[nm]).map(nm => ({ v: days[k].m[nm], c: color[nm] })) })), maxC);
+  const mt = names.map(nm => [nm, keys.reduce((a, k) => a + (days[k].m[nm] || 0), 0)]).filter(x => x[1]);
+  const mRp = {}; for (const r of sales) mRp[r.menu_name] = (mRp[r.menu_name] || 0) + r.price * r.qty;
+  $("rMenu").innerHTML = bars(mt.map(([nm, c]) => [nm, c, `${Math.round(c / (tot.cup || 1) * 100)}%`]), v => v + " cup");
+  for (const el of $("rMenu").querySelectorAll(".bar")) { const nm = el.firstElementChild.textContent; el.querySelector("i").style.background = color[nm] || "var(--red)"; }
+  const hd = hourDays.size;
+  $("rHourNote").textContent = hd ? `Rata-rata cup per jam dari ${hd} hari yang tercatat jamnya di aplikasi.` : "Belum ada data jam.";
+  const hk = Object.keys(hourTot).map(Number);
+  if (hd) {
+    const lo = Math.min(8, ...hk), hi = Math.max(20, ...hk), list = [];
+    for (let i = lo; i <= hi; i++) list.push([String(i).padStart(2, "0") + ".00", (hourTot[i] || 0) / hd]);
+    const top = [...list].sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+    $("rHour").innerHTML = bars(list, v => v.toFixed(1).replace(".", ",") + " cup");
+    for (const el of $("rHour").querySelectorAll(".bar")) if (top.includes(el.firstElementChild.textContent)) { el.style.fontWeight = "800"; el.firstElementChild.textContent += " ★"; }
+  } else $("rHour").innerHTML = "";
+  const dow = {}; for (const k of open) { const w = new Date(k + "T12:00:00+07:00").getUTCDay(); (dow[w] ||= []).push(days[k].cup); }
+  $("rDow").innerHTML = bars([1, 2, 3, 4, 5, 6, 0].filter(w => dow[w]).map(w => [HARI[w], Math.round(dow[w].reduce((a, b) => a + b, 0) / dow[w].length), dow[w].length + " hari"]), v => v + " cup");
+  $("rTable").innerHTML = `<thead><tr><th>Tanggal</th><th>Cup</th>${names.map(nm => `<th>${esc(nm.replace("Es Teh ", ""))}</th>`).join("")}<th>Omzet</th><th>Tunai</th><th>QRIS</th></tr></thead><tbody>` +
+    open.slice().reverse().map(k => `<tr><td>${dl(k)}</td><td>${days[k].cup}</td>${names.map(nm => `<td>${days[k].m[nm] || 0}</td>`).join("")}<td>${rp(days[k].omzet)}</td><td>${rp(days[k].tunai)}</td><td>${rp(days[k].qris)}</td></tr>`).join("") +
+    `<tr class="rtot"><td>Total</td><td>${tot.cup}</td>${names.map(nm => `<td>${keys.reduce((a, k) => a + (days[k].m[nm] || 0), 0)}</td>`).join("")}<td>${rp(tot.omzet)}</td><td>${rp(tot.tunai)}</td><td>${rp(tot.qris)}</td></tr></tbody>`;
+}
 
 /* --- menu admin --- */
 async function loadMenuAdmin() {
