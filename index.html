@@ -706,6 +706,13 @@ function renderReport() {
     <div><b>${esc(longDate(c.biz_date))}</b> <span class="small">· ${hm(c.closed_at)} · ${esc(staffNames[c.staff_id] || "")}</span><br>
       ${c.cups_sold} cup · omzet ${rp(c.omzet)} · tunai ${rp(c.tunai)} · QRIS ${rp(c.qris)}<br>
       ${stockLine(c)}
+      <details style="margin:4px 0 6px"><summary style="cursor:pointer;font-weight:800;color:var(--red);min-height:32px">Ubah jumlah cup</summary>
+        <div class="cupedit" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:6px;align-items:end;margin-top:6px">
+          <label class="small">Pagi<input data-cs inputmode="numeric" value="${c.cups_start ?? ""}"></label>
+          <label class="small">Siang<input data-ca inputmode="numeric" value="${c.cups_added ?? 0}"></label>
+          <label class="small">Sisa<input data-cl inputmode="numeric" value="${c.cups_left}"></label>
+          <button class="btn" data-cupedit="${c.id}" data-day="${esc(c.biz_date)}" style="min-height:48px;padding:0 12px;font-size:14px">Simpan</button>
+        </div></details>
       <b>Setor tunai ${rp(c.tunai - c.expense_total)}</b>
       <div style="margin-top:8px"><b>Pengeluaran ${rp(c.expense_total)}</b>
         ${(c.expenses||[]).map(e => `<div style="display:flex;gap:8px;align-items:center;padding:3px 0">• ${esc(e.name)} <b>${rp(e.amount)}</b><button data-delexp="${e.id}" style="min-height:32px;padding:0 10px;font-size:12px;background:#f3e9e1;color:var(--red)">hapus</button></div>`).join("") || '<div class="small">Tidak ada</div>'}
@@ -774,6 +781,19 @@ $("copyWA").onclick = async () => {
 $("showVoid").addEventListener("change", renderReport);
 $("closeList").addEventListener("input", e => { if (e.target.matches("[data-xa]")) { const n = parseInt(e.target.value.replace(/\D/g, ""), 10) || 0; e.target.value = n ? n.toLocaleString("id-ID") : ""; } });
 $("closeList").addEventListener("click", async e => {
+  const ce = e.target.closest("button[data-cupedit]");
+  if (ce) {
+    const box = ce.closest(".cupedit"), v = k => box.querySelector(k).value.replace(/\D/g, "");
+    const cs = v("[data-cs]"), ca = v("[data-ca]"), cl = v("[data-cl]");
+    if (cs === "" || ca === "" || cl === "") return toast("Isi angka pagi, siang, dan sisa.");
+    ce.disabled = true;
+    const upd = { cups_start: +cs, cups_added: +ca, cups_left: +cl };
+    const { error } = await sb.from("closings").update(upd).eq("id", ce.dataset.cupedit);
+    if (!error) await sb.from("openings").update({ cups_start: +cs }).eq("biz_date", ce.dataset.day);
+    ce.disabled = false;
+    if (error) return toast(errText(error));
+    toast("Jumlah cup diperbarui"); return loadReport();
+  }
   const ope = e.target.closest("button[data-opedit]");
   if (ope) {
     const v = ope.closest(".xrow").querySelector("[data-opv]").value.replace(/\D/g, "");
